@@ -99,6 +99,18 @@ sudo dnf install rpm-sign gnupg2
 | `tar` | to unpack `data.tar.*` / `control.tar.*` |
 | `rpm-sign`, `gnupg2` | optional, `rpmsign` + GPG key |
 
+### On RHEL 10
+
+```bash
+sudo dnf install rpm-build binutils tar
+# optional, only to sign the RPM:
+sudo dnf install rpm-sign gnupg2
+```
+
+All these packages are in the RHEL BaseOS/AppStream repositories: building
+needs neither CRB nor EPEL (those are needed only to **install** the RPM, see
+section 7.1). Use `DIST=.el10` for an `.el10` file name.
+
 ### On Ubuntu / Debian
 
 ```bash
@@ -242,10 +254,21 @@ What happens during installation:
 
 ### 7.1 RHEL 10 (and rebuilds: AlmaLinux, Rocky Linux)
 
-The same RPM installs on RHEL 10.3, but two things differ from Fedora.
+The same RPM installs on RHEL 10.3, but the system needs some preparation
+that Fedora does not. Do the steps **in this order**:
+
+| # | Step | Where |
+|---|---|---|
+| 0 | system registered with Red Hat (`sudo subscription-manager status` → *Overall Status: Registered*) | — |
+| 1 | enable the **CodeReady Linux Builder** repository (`codeready-builder-for-rhel-10-x86_64-rpms`) | a) |
+| 2 | install **EPEL 10** (`epel-release`) | a) |
+| 3 | install and configure **systemd-resolved**, switch NetworkManager to it, check `DNS_OK` | b) |
+| 4 | install the RPM with `dnf` (release 2 or later: sets `rp_filter = 2` by itself) | c) |
+| 5 | post-install checks, tray icon, first connection | section 8 |
+
 
 **a) Five libraries come from EPEL 10**, which needs the CodeReady Builder
-(CRB) repository: `webkit2gtk4.1`, `javascriptcoregtk4.1`,
+(CRB) repository, so CRB must be enabled **first**: `webkit2gtk4.1`, `javascriptcoregtk4.1`,
 `libayatana-appindicator-gtk3`, `pugixml`, `libXScrnSaver`. Without EPEL,
 `dnf` stops with *nothing provides libwebkit2gtk-4.1.so.0()(64bit)* and four
 similar lines.
@@ -255,6 +278,17 @@ sudo subscription-manager repos --enable codeready-builder-for-rhel-10-$(arch)-r
 #   (AlmaLinux/Rocky: sudo dnf config-manager --set-enabled crb)
 sudo dnf install https://dl.fedoraproject.org/pub/epel/epel-release-latest-10.noarch.rpm
 sudo dnf makecache
+dnf repolist | grep -Ei 'codeready|epel'    # both must be listed
+```
+
+Installing `epel-release` may pull in `selinux-policy-targeted-extra` from
+CRB; on RHEL 10.3 its `%posttrans` scriptlet can fail with *exit status 255*.
+It does not affect nsgclient, but rebuild and reload the policy before going
+on, and check that SELinux is still enforcing:
+
+```bash
+sudo semodule -B && echo POLICY_OK
+getenforce                                  # Enforcing
 ```
 
 **b) RHEL does not use systemd-resolved.** On RHEL, NetworkManager writes
