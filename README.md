@@ -44,7 +44,7 @@ RPM on your own machine.
 | Target system | Fedora 45, x86_64 | installs with `dnf`, VPN works |
 | Build host | Ubuntu 24.04 (`rpm` package, rpmbuild 4.18) | OK |
 | Build host | Fedora 45 (`rpm-build`) | expected to work, not yet tested |
-| Target system | RHEL 10.3, x86_64, with EPEL 10 + CRB | installs with `dnf` (same RPM); needs the DNS steps of section 7.1; VPN connection not yet tested |
+| Target system | RHEL 10.3, x86_64, with EPEL 10 + CRB | installs with `dnf` (same RPM, release 2 or later), VPN works (DNS, SSH to corporate hosts); needs the DNS steps of section 7.1 |
 
 SHA256 of the tested `.deb`:
 
@@ -152,7 +152,7 @@ The script:
    anything that is not `nsgclient` / `amd64`;
 3. prepares a private rpmbuild tree (default `~/rpmbuild-nsgclient`);
 4. runs `rpmbuild -bb` with `nsg_version` = the `.deb` version, so the RPM is
-   always versioned like the `.deb` (e.g. `nsgclient-26.12.1-1.fc45.x86_64.rpm`);
+   always versioned like the `.deb` (e.g. `nsgclient-26.12.1-2.fc45.x86_64.rpm`);
 5. optionally signs the RPM;
 6. prints the RPM path, its Requires and the file capabilities.
 
@@ -222,7 +222,7 @@ rpmkeys -K nsgclient-*.rpm          # must say: digests signatures OK
 ## 7. Installing on Fedora
 
 ```bash
-sudo dnf install ./nsgclient-26.12.1-1.fc45.x86_64.rpm
+sudo dnf install ./nsgclient-26.12.1-2.fc45.x86_64.rpm
 ```
 
 Use `dnf`, **not** `rpm -i`: `dnf` resolves all the dependencies (about 60
@@ -304,10 +304,33 @@ sudo ln -sf /run/NetworkManager/resolv.conf /etc/resolv.conf
 sudo systemctl restart NetworkManager
 ```
 
+**c) Strict reverse path filtering (handled by the RPM from release 2).**
+RHEL sets `net.ipv4.conf.default.rp_filter = 1` (strict). The client routes
+tunnel traffic by firewall mark (`ip rule ... fwmark 0xc5a00001 lookup csa`),
+so for the kernel the "expected" interface of a corporate address is still
+the Wi-Fi/Ethernet one, and every reply arriving on `Citrix_VA` is dropped:
+the VPN shows *Connected*, but no corporate host answers and name resolution
+through the tunnel hangs. The counter `TcpExtIPReversePathFilter` grows at
+each attempt:
+
+```bash
+nstat -az TcpExtIPReversePathFilter
+```
+
+Release 2 of the RPM ships `/usr/lib/sysctl.d/60-nsgclient-rp_filter.conf`,
+which sets loose mode (`2`, the Ubuntu and Fedora default) for `all` and
+`default`, and applies it at install time. Loose mode still drops packets
+from addresses that are not routable at all. To apply it by hand on an older
+build:
+
+```bash
+sudo sysctl -w net.ipv4.conf.all.rp_filter=2 net.ipv4.conf.default.rp_filter=2
+```
+
 Only when `DNS_OK` is printed, install the client:
 
 ```bash
-sudo dnf install ./nsgclient-26.12.1-1.fc45.x86_64.rpm
+sudo dnf install ./nsgclient-26.12.1-2.fc45.x86_64.rpm
 ```
 
 On RHEL you may rebuild with `DIST=.el10` for a cleaner file name; the
@@ -412,6 +435,7 @@ Ubuntu 26.10.
 | `mv globalConfiguration.json → .old` in preinst, merge in postinst | copy in `%pre`, same Citrix merge script (`python3 -I`) in `%post`: your settings survive upgrades |
 | runtime files deleted with `rm` in postrm | declared `%ghost`: rpm removes them on uninstall |
 | `pam-auth-update` profile `/usr/share/pam-configs/csa-alwayson` | not shipped (Debian-only, see limitations) |
+| (relies on the Ubuntu loose `rp_filter` default) | `/usr/lib/sysctl.d/60-nsgclient-rp_filter.conf` sets `rp_filter = 2` explicitly |
 | `update-desktop-database` | handled by Fedora's file triggers |
 | services enabled at every install/upgrade | enabled on first install only; on upgrade your enable/disable choice is kept |
 
@@ -439,6 +463,7 @@ postinst sets.
 /usr/share/applications/nsgclient.desktop  menu entry + citrixsso:// handler
 /usr/share/pki/ca-trust-source/anchors/citrix-telemetry-chain.crt
 /usr/share/polkit-1/rules.d/50-citrix-resolved-flush.rules
+/usr/lib/sysctl.d/60-nsgclient-rp_filter.conf  loose reverse path filter (rp_filter = 2)
 /usr/local/bin/NSGClient -> /opt/Citrix/NSGClient/bin/NSGClient
 /var/lib/citrix-machine/                   (%ghost, machine tunnel state)
 ```
@@ -464,7 +489,8 @@ The running client is stopped, the helper restarted, and your
 sudo dnf remove nsgclient
 ```
 
-Services are stopped and disabled, runtime files are removed by rpm, the CA
+Services are stopped and disabled, runtime files are removed by rpm, the
+system sysctl configuration is re-applied (rp_filter back to the distribution value), the CA
 store is regenerated and NetworkManager reloaded. Left in place on purpose:
 `~/.citrix` of each user and any non-empty `/var/lib/citrix-machine`.
 
@@ -496,6 +522,11 @@ store is regenerated and NetworkManager reloaded. Left in place on purpose:
 | client does not start | run `/opt/Citrix/NSGClient/bin/NSGClient` from a terminal; `ldd` check from section 8 |
 | VPN connects but no traffic | `journalctl -u nsgverctl -b`; `ip rule; ip route show table csa`; `sudo nft list ruleset` |
 | no name resolution at all after installing (RHEL) | systemd-resolved installed but NetworkManager not switched to it: follow section 7.1 b |
+| *Connected*, but no corporate host answers, `TcpExtIPReversePathFilter` grows | strict `rp_filter`: section 7.1 c; check `sysctl net.ipv4.conf.Citrix_VA.rp_filter` (must be 2, or `all` must be 2) |
+| `Citrix_VA` has DNS domains but no *DNS Servers* in `resolvectl status` | normal: the client sets only the search domains and proxies DNS queries through the tunnel itself |
+| corporate names resolve to `100.64.x.x` | normal: addresses handed out by the client's DNS proxy |
+| `libcurl.so.4: no version information available` on the terminal | harmless, see section 9 (`CURL_OPENSSL_4`) |
+| tray icon does nothing after a NetworkManager restart | stale client instance: `pkill -x NSGClient` and start it again |
 | DNS of the corporate domain not resolved | `resolvectl status` — the `Citrix_VA*` link must have the corporate DNS servers |
 | password prompt for *flush DNS caches* at every connection | user not in `wheel`: `sudo usermod -aG wheel $USER`, then log in again |
 | no tray icon on GNOME | `gnome-extensions enable appindicatorsupport@rgcjonas.gmail.com`, log out/in |

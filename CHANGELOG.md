@@ -1,5 +1,13 @@
 # Changelog
 
+## v26.12.1 (RPM release 2) — 2026-12-20
+
+- RPM release 2: `/usr/lib/sysctl.d/60-nsgclient-rp_filter.conf` sets loose
+  reverse path filtering (`rp_filter = 2`). With the RHEL 10 default strict
+  mode the kernel dropped every reply arriving on `Citrix_VA`.
+- RHEL 10.3 tested: VPN, corporate DNS and SSH work. One RPM for Fedora 45 and RHEL 10.
+- README: rp_filter section, more troubleshooting entries.
+
 ## v26.12.1 — 2026-12-20
 
 - First release of the recipe, tested with `nsginstaller64.deb` 26.12.1 on Fedora 45.

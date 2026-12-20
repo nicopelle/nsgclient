@@ -50,7 +50,7 @@
 
 Name:           nsgclient
 Version:        %{nsg_version}
-Release:        1%{?dist}
+Release:        2%{?dist}
 Summary:        Citrix Secure Access (NetScaler Gateway) VPN client
 License:        Proprietary
 URL:            https://www.citrix.com/downloads/citrix-secure-access/plug-ins/citrix-secure-access-client-for-linux.html
@@ -148,6 +148,19 @@ install -D -p -m 644 $S/opt/Citrix/NSGClient/citrix-telemetry-chain.crt \
 install -d %{buildroot}/usr/local/bin
 ln -s %{nsgdir}/bin/NSGClient %{buildroot}/usr/local/bin/NSGClient
 
+# Loose reverse path filter: the tunnel routes by fwmark (table csa), so with
+# strict rp_filter (RHEL default: default.rp_filter=1) the kernel drops every
+# reply that arrives on Citrix_VA. Ubuntu and Fedora already use 2 (loose).
+install -d %{buildroot}/usr/lib/sysctl.d
+cat > %{buildroot}/usr/lib/sysctl.d/60-nsgclient-rp_filter.conf <<'SYSCTL'
+# Citrix Secure Access (nsgclient): loose reverse path filtering.
+# Effective value per interface = max(all, <iface>); "default" covers the
+# Citrix_VA device, which is recreated at every connection.
+net.ipv4.conf.all.rp_filter = 2
+net.ipv4.conf.default.rp_filter = 2
+SYSCTL
+chmod 644 %{buildroot}/usr/lib/sysctl.d/60-nsgclient-rp_filter.conf
+
 # DNS cache flush without password prompt (group wheel on Fedora)
 install -d %{buildroot}%{_datadir}/polkit-1/rules.d
 cat > %{buildroot}%{_datadir}/polkit-1/rules.d/50-citrix-resolved-flush.rules <<'EOF'
@@ -212,6 +225,7 @@ chown -R root:root "$NSG"
 chmod 644 "$NSG/globalConfiguration.json"
 chmod 700 "$NSG/tmp" 2>/dev/null || :
 update-ca-trust >/dev/null 2>&1 || :
+/usr/lib/systemd/systemd-sysctl /usr/lib/sysctl.d/60-nsgclient-rp_filter.conf >/dev/null 2>&1 || :
 systemctl daemon-reload >/dev/null 2>&1 || :
 systemctl reload NetworkManager.service >/dev/null 2>&1 || :
 if [ $1 -eq 1 ]; then
@@ -238,6 +252,8 @@ update-ca-trust >/dev/null 2>&1 || :
 systemctl daemon-reload >/dev/null 2>&1 || :
 if [ $1 -eq 0 ]; then
     systemctl reload NetworkManager.service >/dev/null 2>&1 || :
+    # re-apply the system sysctl configuration (restores the distribution rp_filter)
+    /usr/lib/systemd/systemd-sysctl >/dev/null 2>&1 || :
 fi
 exit 0
 
@@ -264,10 +280,15 @@ exit 0
 %{_datadir}/applications/nsgclient.desktop
 %{_datadir}/pki/ca-trust-source/anchors/citrix-telemetry-chain.crt
 %{_datadir}/polkit-1/rules.d/50-citrix-resolved-flush.rules
+/usr/lib/sysctl.d/60-nsgclient-rp_filter.conf
 /usr/local/bin/NSGClient
 %ghost %dir %attr(0700,root,root) /var/lib/citrix-machine
 
 %changelog
+* Sun Dec 20 2026 Nicola Pellegrin <nicopelle@libero.it> - 26.12.1-2
+- sysctl.d drop-in with loose rp_filter (2): with the RHEL 10 default strict
+  mode (1) the kernel drops all replies arriving on Citrix_VA (fwmark routing)
+
 * Sun Dec 20 2026 Nicola Pellegrin <nicopelle@libero.it> - 26.12.1-1
 - Repack of nsginstaller64.deb 26.12.1 for Fedora 45
 - systemd units in /usr/lib/systemd/system, cap_net_raw via %%caps
