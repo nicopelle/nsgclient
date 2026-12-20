@@ -1,7 +1,7 @@
-# nsgclient — Citrix Secure Access client for Fedora (RPM build recipe)
+# nsgclient — Citrix Secure Access client for Fedora and RHEL 10 (RPM build recipe)
 
 Build an RPM of the **Citrix Secure Access** (NetScaler Gateway) VPN client for
-**Fedora** from the official Debian package `nsginstaller64.deb` published by Citrix.
+**Fedora** and **Red Hat Enterprise Linux 10** (one RPM for both) from the official Debian package `nsginstaller64.deb` published by Citrix.
 
 This repository contains **only the build recipe** (an RPM spec file and a
 build script). It does **not** contain, and will never distribute, any Citrix
@@ -22,7 +22,7 @@ RPM on your own machine.
 4. [Getting nsginstaller64.deb](#4-getting-nsginstaller64deb)
 5. [Building the RPM](#5-building-the-rpm)
 6. [Signing the RPM (optional)](#6-signing-the-rpm-optional)
-7. [Installing on Fedora](#7-installing-on-fedora)
+7. [Installing on Fedora and RHEL 10](#7-installing-on-fedora-and-rhel-10) — RHEL 10: [section 7.1](#71-rhel-10-and-rebuilds-almalinux-rocky-linux)
 8. [Post-install checks and first connection](#8-post-install-checks-and-first-connection)
 9. [Dependency mapping Ubuntu → Fedora](#9-dependency-mapping-ubuntu--fedora)
 10. [Differences from the Debian package](#10-differences-from-the-debian-package)
@@ -219,7 +219,7 @@ rpmkeys -K nsgclient-*.rpm          # must say: digests signatures OK
 
 ---
 
-## 7. Installing on Fedora
+## 7. Installing on Fedora and RHEL 10
 
 ```bash
 sudo dnf install ./nsgclient-26.12.1-2.fc45.x86_64.rpm
