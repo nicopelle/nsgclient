@@ -1,0 +1,18 @@
+# Citrix software must never be committed (license forbids redistribution)
+*.deb
+*.rpm
+*.tar
+*.tar.gz
+*.tar.xz
+*.tar.zst
+
+# rpmbuild trees
+rpmbuild/
+rpmbuild-*/
+BUILD/
+BUILDROOT/
+RPMS/
+SRPMS/
+SOURCES/
+data/
+control/
