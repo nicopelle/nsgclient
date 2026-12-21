@@ -548,6 +548,26 @@ store is regenerated and NetworkManager reloaded. Left in place on purpose:
   (User-Agent). EPA policies that check the OS name may behave accordingly.
 - `/etc/timezone` does not exist on Fedora; the client only uses it for
   telemetry metadata.
+- **The client may not reopen after a disconnect** (Citrix bug, also with the
+  official Ubuntu package). After disconnecting, `NSGClient` can stay alive in
+  the background; starting it again only hands over to that stale instance and
+  the login window (user, password, OTP) never appears. Check and fix:
+
+  ```bash
+  ps -o pid,stat,etime,cmd -C NSGClient      # an instance running for hours
+  pkill -x NSGClient; sleep 2
+  /opt/Citrix/NSGClient/bin/NSGClient &
+  ```
+
+  [`extras/nsgclient-start.sh`](extras/nsgclient-start.sh) does the same
+  safely (plain SIGTERM, waits up to 5 s, refuses to start a second instance):
+
+  ```bash
+  install -D -m 755 extras/nsgclient-start.sh ~/bin/nsgclient-start.sh
+  ~/bin/nsgclient-start.sh
+  ```
+
+  Stopping the client drops an active VPN connection: use it to reconnect.
 - Not supported by Citrix: for client bugs, first reproduce on Ubuntu before
   opening a Citrix case.
 
@@ -567,6 +587,7 @@ store is regenerated and NetworkManager reloaded. Left in place on purpose:
 | corporate names resolve to `100.64.x.x` | normal: addresses handed out by the client's DNS proxy |
 | `libcurl.so.4: no version information available` on the terminal | harmless, see section 9 (`CURL_OPENSSL_4`) |
 | tray icon does nothing after a NetworkManager restart | stale client instance: `pkill -x NSGClient` and start it again |
+| after a disconnect the client "does not start" (no login fields) | stale instance still running: section 13, `extras/nsgclient-start.sh` |
 | DNS of the corporate domain not resolved | `resolvectl status` — the `Citrix_VA*` link must have the corporate DNS servers |
 | password prompt for *flush DNS caches* at every connection | user not in `wheel`: `sudo usermod -aG wheel $USER`, then log in again |
 | no tray icon on GNOME | `gnome-extensions enable appindicatorsupport@rgcjonas.gmail.com`, log out/in |
@@ -591,6 +612,8 @@ ls -l ~/.citrix/
 ├── nsgclient.spec          RPM spec (Version taken from the .deb)
 ├── build_nsgclient_rpm.sh  build script (Fedora or Ubuntu host)
 ├── CHANGELOG.md
+├── extras/
+│   └── nsgclient-start.sh  clean restart of the client (stale instance after disconnect)
 ├── LICENSE                 MIT, for the files of this repository only
 └── .gitignore              keeps .deb/.rpm files and build trees out of git
 ```

@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- Known issue documented: after a disconnect the client may stay alive in the
+  background and not show the login window again (also with the official
+  Ubuntu package).
+- `extras/nsgclient-start.sh`: clean restart of the client.
+
 ## v26.12.1 (RPM release 3) — 2026-12-21
 
 - Built and tested on RHEL 10.3 (`DIST=.el10`), upgrade from release 2 verified,
