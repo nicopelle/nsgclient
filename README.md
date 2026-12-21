@@ -44,6 +44,7 @@ RPM on your own machine.
 | Target system | Fedora 45, x86_64 | installs with `dnf`, VPN works |
 | Build host | Ubuntu 24.04 (`rpm` package, rpmbuild 4.18) | OK |
 | Build host | Fedora 45 (`rpm-build`) | expected to work, not yet tested |
+| Build host | RHEL 10.3 (`rpm-build` 4.19, `DIST=.el10`) | OK; upgrade 2.fc45 → 3.el10 with `dnf upgrade` OK |
 | Target system | RHEL 10.3, x86_64, with EPEL 10 + CRB | installs with `dnf` (same RPM, release 2 or later), VPN works (DNS, SSH to corporate hosts); needs the DNS steps of section 7.1 |
 
 SHA256 of the tested `.deb`:

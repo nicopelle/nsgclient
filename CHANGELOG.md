@@ -2,6 +2,8 @@
 
 ## v26.12.1 (RPM release 3) — 2026-12-21
 
+- Built and tested on RHEL 10.3 (`DIST=.el10`), upgrade from release 2 verified,
+  VPN working after reboot with the packaged rp_filter setting.
 - `%description` mentions RHEL 10.x and that one RPM serves both distributions.
 - `/usr/local/bin/NSGClient` is a relative symlink (no "absolute symlink" warning).
 - Build script: `DIST=` (empty) builds without a release suffix; on Ubuntu, RPM
