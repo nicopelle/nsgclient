@@ -50,7 +50,7 @@
 
 Name:           nsgclient
 Version:        %{nsg_version}
-Release:        2%{?dist}
+Release:        3%{?dist}
 Summary:        Citrix Secure Access (NetScaler Gateway) VPN client
 License:        Proprietary
 URL:            https://www.citrix.com/downloads/citrix-secure-access/plug-ins/citrix-secure-access-client-for-linux.html
@@ -93,11 +93,15 @@ Recommends:     (gnome-shell-extension-appindicator if gnome-shell)
 
 %description
 Citrix Secure Access is the Linux VPN client for connecting to an enterprise
-network via NetScaler Gateway. This package is a repack for Fedora of the
-official Debian package (nsginstaller64.deb, nsgclient %{version}): same
-payload, systemd units moved to %{_unitdir}, Debian-only post-install steps
-replaced by their Fedora equivalents (update-ca-trust, polkit rule for the
-wheel group, file capabilities set by rpm).
+network via NetScaler Gateway. This package is a repack for Fedora and
+RHEL 10.x of the official Debian package (nsginstaller64.deb, nsgclient
+%{version}). Same payload; systemd units moved to /usr/lib/systemd/system;
+Debian-only post-install steps replaced by their Fedora/RHEL equivalents
+(update-ca-trust, polkit rule for the wheel group, file capabilities set
+by rpm, loose rp_filter via sysctl.d).
+One RPM for Fedora and RHEL 10.x: the release suffix only records the
+build target. RHEL 10.x needs EPEL 10 + CRB and systemd-resolved, see
+https://github.com/nicopelle/nsgclient
 
 %prep
 %setup -q -c -T
@@ -146,7 +150,7 @@ install -D -p -m 644 $S/opt/Citrix/NSGClient/citrix-telemetry-chain.crt \
 
 # /usr/local/bin/NSGClient is hardcoded in the binary
 install -d %{buildroot}/usr/local/bin
-ln -s %{nsgdir}/bin/NSGClient %{buildroot}/usr/local/bin/NSGClient
+ln -s ../../..%{nsgdir}/bin/NSGClient %{buildroot}/usr/local/bin/NSGClient
 
 # Loose reverse path filter: the tunnel routes by fwmark (table csa), so with
 # strict rp_filter (RHEL default: default.rp_filter=1) the kernel drops every
@@ -285,6 +289,10 @@ exit 0
 %ghost %dir %attr(0700,root,root) /var/lib/citrix-machine
 
 %changelog
+* Mon Dec 21 2026 Nicola Pellegrin <nicopelle@libero.it> - 26.12.1-3
+- %%description mentions RHEL 10.x and the single RPM for both distributions
+- /usr/local/bin/NSGClient is now a relative symlink
+
 * Sun Dec 20 2026 Nicola Pellegrin <nicopelle@libero.it> - 26.12.1-2
 - sysctl.d drop-in with loose rp_filter (2): with the RHEL 10 default strict
   mode (1) the kernel drops all replies arriving on Citrix_VA (fwmark routing)

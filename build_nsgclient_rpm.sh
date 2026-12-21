@@ -9,7 +9,9 @@
 # Usage: ./build_nsgclient_rpm.sh /path/to/nsginstaller64.deb [nsgclient.spec]
 # Env:   WORKDIR       rpmbuild topdir           (default: ~/rpmbuild-nsgclient)
 #        DIST          release suffix            (default: .fc45 outside Fedora,
-#                                                  the system one on Fedora)
+#                                                  the system one on Fedora;
+#                                                  DIST=.el10 for RHEL 10,
+#                                                  DIST= (empty) for no suffix)
 #        RPM_SIGN_KEY  GPG uid/keyid to sign the RPM with rpmsign (optional)
 #
 # Requirements: Fedora        -> sudo dnf install rpm-build binutils tar
@@ -53,14 +55,22 @@ install -m 0644 "$SPEC" "$WORKDIR/SPECS/nsgclient.spec"
 
 # --- dist: the system one on Fedora, .fc45 elsewhere
 DEFINES=(--define "_topdir $WORKDIR" --define "nsg_version $VER")
-if [ -n "${DIST:-}" ]; then
-    DEFINES+=(--define "dist $DIST")
+if [ -n "${DIST+set}" ]; then
+    DIST_VALUE=$DIST
+    [ -n "$DIST_VALUE" ] || DIST_VALUE='%{nil}'
+    DEFINES+=(--define "dist $DIST_VALUE")
 elif ! grep -qx 'ID=fedora' /etc/os-release 2>/dev/null; then
     DEFINES+=(--define "dist .fc45")
 fi
 # On non-rpm hosts (Ubuntu) the rpm database is empty: BuildRequires cannot be checked
+# and its default dbpath (/var/lib/rpm) may not exist: queries get a private one
 NODEPS=()
-rpm -q --quiet rpm 2>/dev/null || NODEPS=(--nodeps)
+QDB=()
+if ! rpm -q --quiet rpm 2>/dev/null; then
+    NODEPS=(--nodeps)
+    mkdir -p "$WORKDIR/rpmdb"
+    QDB=(--dbpath "$WORKDIR/rpmdb")
+fi
 
 echo ">> rpmbuild -bb ${NODEPS[*]:-}"
 rpmbuild -bb "${NODEPS[@]}" "${DEFINES[@]}" "$WORKDIR/SPECS/nsgclient.spec"
@@ -78,8 +88,8 @@ fi
 echo
 echo ">> RPM:          $RPM_FILE"
 echo ">> Requires:"
-rpm -qp --requires "$RPM_FILE" | grep -v '^rpmlib(' | sed 's/^/     /'
+rpm -qp "${QDB[@]}" --requires "$RPM_FILE" | grep -v '^rpmlib(' | sed 's/^/     /'
 echo ">> Capabilities:"
-rpm -qp --filecaps "$RPM_FILE" | grep -F 'cap_' | sed 's/^/     /'
+rpm -qp "${QDB[@]}" --filecaps "$RPM_FILE" | grep -F 'cap_' | sed 's/^/     /'
 echo
 echo "Install on Fedora:  sudo dnf install $RPM_FILE"

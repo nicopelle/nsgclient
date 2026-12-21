@@ -164,7 +164,7 @@ The script:
    anything that is not `nsgclient` / `amd64`;
 3. prepares a private rpmbuild tree (default `~/rpmbuild-nsgclient`);
 4. runs `rpmbuild -bb` with `nsg_version` = the `.deb` version, so the RPM is
-   always versioned like the `.deb` (e.g. `nsgclient-26.12.1-2.fc45.x86_64.rpm`);
+   always versioned like the `.deb` (e.g. `nsgclient-26.12.1-3.fc45.x86_64.rpm`);
 5. optionally signs the RPM;
 6. prints the RPM path, its Requires and the file capabilities.
 
@@ -173,7 +173,12 @@ Environment variables:
 | Variable | Default | Meaning |
 |---|---|---|
 | `WORKDIR` | `~/rpmbuild-nsgclient` | rpmbuild `_topdir` |
-| `DIST` | system `%{dist}` on Fedora, `.fc45` elsewhere | release suffix, e.g. `DIST=.fc46` |
+| `DIST` | system `%{dist}` on Fedora, `.fc45` elsewhere | release suffix: `DIST=.el10` for RHEL 10, `DIST=.fc46`, or `DIST=` (empty) for no suffix |
+
+The release suffix is only a label for the build target: the content and the
+dependencies of the RPM are the same, and one RPM installs on both Fedora 45
+and RHEL 10. On Ubuntu the default is `.fc45`, so a build there shows
+`Release: 3.fc45` even though it was not built on Fedora.
 | `RPM_SIGN_KEY` | unset | GPG key id/uid used by `rpmsign` |
 
 Example:
@@ -234,7 +239,7 @@ rpmkeys -K nsgclient-*.rpm          # must say: digests signatures OK
 ## 7. Installing on Fedora and RHEL 10
 
 ```bash
-sudo dnf install ./nsgclient-26.12.1-2.fc45.x86_64.rpm
+sudo dnf install ./nsgclient-26.12.1-3.fc45.x86_64.rpm
 ```
 
 Use `dnf`, **not** `rpm -i`: `dnf` resolves all the dependencies (about 60
@@ -364,7 +369,7 @@ sudo sysctl -w net.ipv4.conf.all.rp_filter=2 net.ipv4.conf.default.rp_filter=2
 Only when `DNS_OK` is printed, install the client:
 
 ```bash
-sudo dnf install ./nsgclient-26.12.1-2.fc45.x86_64.rpm
+sudo dnf install ./nsgclient-26.12.1-3.fc45.x86_64.rpm
 ```
 
 On RHEL you may rebuild with `DIST=.el10` for a cleaner file name; the

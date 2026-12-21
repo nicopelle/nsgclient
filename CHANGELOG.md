@@ -1,5 +1,12 @@
 # Changelog
 
+## v26.12.1 (RPM release 3) — 2026-12-21
+
+- `%description` mentions RHEL 10.x and that one RPM serves both distributions.
+- `/usr/local/bin/NSGClient` is a relative symlink (no "absolute symlink" warning).
+- Build script: `DIST=` (empty) builds without a release suffix; on Ubuntu, RPM
+  queries use a private rpm database (no more "can't create keyring lock" errors).
+
 ## v26.12.1 (RPM release 2) — 2026-12-20
 
 - RPM release 2: `/usr/lib/sysctl.d/60-nsgclient-rp_filter.conf` sets loose
