@@ -6,6 +6,10 @@
   background and not show the login window again (also with the official
   Ubuntu package).
 - `extras/nsgclient-start.sh`: clean restart of the client.
+- README: on RHEL 10 the systemd-resolved service is optional. The client
+  intercepts DNS queries by itself, so the NetworkManager default works too
+  (tested on a second RHEL 10.3 machine). Section 7.1 b now describes both
+  setups and the half-way states that break name resolution. The RPM is unchanged.
 
 ## v26.12.1 (RPM release 3) — 2026-12-21
 
