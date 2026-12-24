@@ -167,7 +167,7 @@ The script:
    anything that is not `nsgclient` / `amd64`;
 3. prepares a private rpmbuild tree (default `~/rpmbuild-nsgclient`);
 4. runs `rpmbuild -bb` with `nsg_version` = the `.deb` version, so the RPM is
-   always versioned like the `.deb` (e.g. `nsgclient-26.12.1-4.fc45.x86_64.rpm`);
+   always versioned like the `.deb` (e.g. `nsgclient-26.12.1-5.fc45.x86_64.rpm`);
 5. optionally signs the RPM;
 6. prints the RPM path, its Requires and the file capabilities.
 
@@ -242,7 +242,7 @@ rpmkeys -K nsgclient-*.rpm          # must say: digests signatures OK
 ## 7. Installing on Fedora and RHEL 10
 
 ```bash
-sudo dnf install ./nsgclient-26.12.1-4.fc45.x86_64.rpm
+sudo dnf install ./nsgclient-26.12.1-5.fc45.x86_64.rpm
 ```
 
 Use `dnf`, **not** `rpm -i`: `dnf` resolves all the dependencies (about 60
@@ -412,7 +412,7 @@ sudo sysctl -w net.ipv4.conf.all.rp_filter=2 net.ipv4.conf.default.rp_filter=2
 Now install the client (with setup B, only after `DNS_OK` has been printed):
 
 ```bash
-sudo dnf install ./nsgclient-26.12.1-4.fc45.x86_64.rpm
+sudo dnf install ./nsgclient-26.12.1-5.fc45.x86_64.rpm
 ```
 
 On RHEL you may rebuild with `DIST=.el10` for a cleaner file name; the
@@ -630,6 +630,7 @@ store is regenerated and NetworkManager reloaded. Left in place on purpose:
 | `libcurl.so.4: no version information available` on the terminal | harmless, see section 9 (`CURL_OPENSSL_4`) |
 | tray icon does nothing after a NetworkManager restart | hung client instance: start the client from the menu again, or right-click → *Restart client* (section 13) |
 | after a disconnect the client "does not start" (no login fields) | hung instance still running: fixed by the launcher of RPM release 4, section 13 |
+| no name resolution after upgrading or removing the RPM with the VPN connected (release 4 or earlier) | rules of the old tunnel left behind: `sudo nft delete table ip csa_mangle`, or reboot. Fixed in release 5 |
 | corporate names not resolved, public names OK | `sudo nft list ruleset \| grep 'dport 53'` must show the client's mark rule; if it does, check `rp_filter` (section 7.1 c) |
 | password prompt for *flush DNS caches* at every connection | user not in `wheel`: `sudo usermod -aG wheel $USER`, then log in again |
 | no tray icon on GNOME | `gnome-extensions enable appindicatorsupport@rgcjonas.gmail.com`, log out/in |

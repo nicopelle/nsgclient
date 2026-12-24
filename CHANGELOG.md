@@ -1,5 +1,11 @@
 # Changelog
 
+## v26.12.1 (RPM release 5) — 2026-12-24
+
+- Fixed: upgrading or removing the RPM with the VPN connected stopped the
+  helper service before it could remove the tunnel rules. The leftover nft rule
+  kept sending DNS queries into the closed tunnel: *Could not resolve host*.
+
 ## v26.12.1 (RPM release 4) — 2026-12-24
 
 - New menu launcher `/usr/libexec/nsgclient-launch`: a client left hanging

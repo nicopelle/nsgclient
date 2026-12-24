@@ -48,9 +48,28 @@
 # so the dynamic loader accepts it, but dnf would find no Provides with that tag.
 %global __requires_exclude ^(libcsawebui\\.so|libsentry\\.so|libAnalyticsInterface\\.so|libepalib\\.so|libcurl\\.so\\.4\\(CURL_OPENSSL_4\\)).*$
 
+# Orderly stop, shared by %%pre and %%preun. nsgverctl removes the tunnel, the
+# routing rules and the nft table when the client exits, so it must be stopped
+# only after that. Whatever is left is removed here: a leftover "dport 53" rule
+# keeps sending every DNS query into a tunnel that no longer exists.
+%global stop_client %{expand:
+if pkill -x NSGClient >/dev/null 2>&1; then
+    for i in 1 2 3 4 5 6 7 8; do
+        if ! pgrep -x NSGClient >/dev/null 2>&1 && [ ! -e /sys/class/net/Citrix_VA ]; then break; fi
+        sleep 1
+    done
+fi
+systemctl stop nsgverctl.service >/dev/null 2>&1 || :
+nft delete table ip csa_mangle >/dev/null 2>&1 || :
+for i in 1 2 3 4 5 6 7 8; do
+    ip rule del fwmark 0xc5a00001 >/dev/null 2>&1 || break
+done
+ip link delete Citrix_VA >/dev/null 2>&1 || :
+}
+
 Name:           nsgclient
 Version:        %{nsg_version}
-Release:        4%{?dist}
+Release:        5%{?dist}
 Summary:        Citrix Secure Access (NetScaler Gateway) VPN client
 License:        Proprietary
 URL:            https://www.citrix.com/downloads/citrix-secure-access/plug-ins/citrix-secure-access-client-for-linux.html
@@ -78,6 +97,8 @@ Requires:       procps-ng
 Requires:       util-linux
 Requires:       python3
 Requires(pre):  procps-ng
+Requires(pre):  iproute
+Requires(pre):  nftables
 Requires(pre):  systemd
 Requires(post): python3
 Requires(post): systemd
@@ -254,8 +275,7 @@ install -d -m 700 %{buildroot}/var/lib/citrix-machine
 
 %pre
 NSG=%{nsgdir}
-pkill -x NSGClient >/dev/null 2>&1 || :
-systemctl stop nsgverctl.service >/dev/null 2>&1 || :
+%{stop_client}
 # The shared /opt/Citrix directories must be owned by root
 for d in /opt/Citrix /opt/Citrix/EPA; do
     if [ -d "$d" ] && [ ! -L "$d" ]; then
@@ -300,9 +320,8 @@ exit 0
 if [ $1 -eq 0 ]; then
     systemctl disable --now csa-alwayson-setup.service csa-alwayson-handover.service \
         csa-machine-tunnel.service >/dev/null 2>&1 || :
-    pkill -x NSGClient >/dev/null 2>&1 || :
-    sleep 1
-    systemctl disable --now nsgverctl.service >/dev/null 2>&1 || :
+    %{stop_client}
+    systemctl disable nsgverctl.service >/dev/null 2>&1 || :
 fi
 exit 0
 
@@ -345,6 +364,10 @@ exit 0
 %ghost %dir %attr(0700,root,root) /var/lib/citrix-machine
 
 %changelog
+* Thu Dec 24 2026 Nicola Pellegrin <nicopelle@libero.it> - 26.12.1-5
+- Upgrade or removal with the VPN connected no longer leaves the nft table and
+  the routing rules of the tunnel behind (DNS stopped working)
+
 * Thu Dec 24 2026 Nicola Pellegrin <nicopelle@libero.it> - 26.12.1-4
 - Menu launcher /usr/libexec/nsgclient-launch: a client instance left hanging
   without a VPN tunnel is replaced instead of blocking the new one
