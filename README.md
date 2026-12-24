@@ -437,7 +437,8 @@ ldd /opt/Citrix/NSGClient/service/nsgverctl | grep 'not found' || echo OK
 
 **Tray icon (GNOME).** Fedora's GNOME has no system tray by default. The RPM
 pulls in `gnome-shell-extension-appindicator` as a weak dependency when
-`gnome-shell` is installed; enable it once, then log out and back in:
+`gnome-shell` is installed. After installing the RPM log out and back in, so
+that GNOME finds the extension, then enable it once:
 
 ```bash
 gnome-extensions enable appindicatorsupport@rgcjonas.gmail.com
@@ -448,8 +449,8 @@ KDE Plasma and most other desktops show the icon without extra steps.
 **First connection.** Open your gateway URL in the browser (Chrome, Firefox or
 Edge), log in, and when the browser asks to open the `citrixsso` link, allow it:
 the handler is registered by `/usr/share/applications/nsgclient.desktop`.
-Alternatively start the client from the application menu
-(**Citrix Secure Access**) or from a terminal:
+Alternatively start the client from the application menu, where Citrix named
+the entry **Citrix SecurAccess**, or from a terminal:
 
 ```bash
 /opt/Citrix/NSGClient/bin/NSGClient
@@ -633,7 +634,7 @@ store is regenerated and NetworkManager reloaded. Left in place on purpose:
 | no name resolution after upgrading or removing the RPM with the VPN connected (release 4 or earlier) | rules of the old tunnel left behind: `sudo nft delete table ip csa_mangle`, or reboot. Fixed in release 5 |
 | corporate names not resolved, public names OK | `sudo nft list ruleset \| grep 'dport 53'` must show the client's mark rule; if it does, check `rp_filter` (section 7.1 c) |
 | password prompt for *flush DNS caches* at every connection | user not in `wheel`: `sudo usermod -aG wheel $USER`, then log in again |
-| no tray icon on GNOME | `gnome-extensions enable appindicatorsupport@rgcjonas.gmail.com`, log out/in |
+| no tray icon on GNOME | log out/in after installing the RPM, then `gnome-extensions enable appindicatorsupport@rgcjonas.gmail.com` |
 | browser does not open the client after login | `xdg-mime query default x-scheme-handler/citrixsso` must return `nsgclient.desktop` |
 | suspected SELinux denial | `sudo ausearch -m avc -ts recent` |
 | `Citrix_VA` device managed by NetworkManager | `nmcli device` must show it *unmanaged*; `sudo systemctl reload NetworkManager` |
