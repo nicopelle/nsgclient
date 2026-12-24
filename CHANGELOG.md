@@ -1,7 +1,12 @@
 # Changelog
 
-## Unreleased
+## v26.12.1 (RPM release 4) — 2026-12-24
 
+- New menu launcher `/usr/libexec/nsgclient-launch`: a client left hanging
+  without a VPN tunnel is replaced instead of blocking the new start. With the
+  tunnel up nothing is stopped. New menu action *Restart client*.
+- README: `git` added to the build prerequisites, RHEL 10 build command,
+  broken table of the environment variables fixed.
 - Known issue documented: after a disconnect the client may stay alive in the
   background and not show the login window again (also with the official
   Ubuntu package).

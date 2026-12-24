@@ -82,19 +82,20 @@ Architecture: **x86_64 only** (Citrix publishes only an amd64 package).
 
 ## 3. Prerequisites for building
 
-You can build on **Fedora** or on **Ubuntu/Debian**. Root is not needed for
+You can build on **Fedora**, **RHEL 10** or **Ubuntu/Debian**. Root is not needed for
 the build, only for installing the build tools.
 
 ### On Fedora (recommended)
 
 ```bash
-sudo dnf install rpm-build binutils tar
+sudo dnf install git rpm-build binutils tar
 # optional, only to sign the RPM:
 sudo dnf install rpm-sign gnupg2
 ```
 
 | Package | Why |
 |---|---|
+| `git` | to clone this repository |
 | `rpm-build` | `rpmbuild` and the automatic ELF dependency generator |
 | `binutils` | `ar`, to unpack the `.deb` |
 | `tar` | to unpack `data.tar.*` / `control.tar.*` |
@@ -103,7 +104,7 @@ sudo dnf install rpm-sign gnupg2
 ### On RHEL 10
 
 ```bash
-sudo dnf install rpm-build binutils tar
+sudo dnf install git rpm-build binutils tar
 # optional, only to sign the RPM:
 sudo dnf install rpm-sign gnupg2
 ```
@@ -115,7 +116,7 @@ section 7.1). Use `DIST=.el10` for an `.el10` file name.
 ### On Ubuntu / Debian
 
 ```bash
-sudo apt-get install rpm binutils
+sudo apt-get install git rpm binutils
 ```
 
 The Debian/Ubuntu `rpm` package ships `rpmbuild`, `rpmsign` and the
@@ -155,7 +156,8 @@ recipe.
 ```bash
 git clone https://github.com/nicopelle/nsgclient.git
 cd nsgclient
-./build_nsgclient_rpm.sh ~/Downloads/nsginstaller64.deb
+./build_nsgclient_rpm.sh ~/Downloads/nsginstaller64.deb              # Fedora, Ubuntu
+DIST=.el10 ./build_nsgclient_rpm.sh ~/Downloads/nsginstaller64.deb   # RHEL 10
 ```
 
 The script:
@@ -165,7 +167,7 @@ The script:
    anything that is not `nsgclient` / `amd64`;
 3. prepares a private rpmbuild tree (default `~/rpmbuild-nsgclient`);
 4. runs `rpmbuild -bb` with `nsg_version` = the `.deb` version, so the RPM is
-   always versioned like the `.deb` (e.g. `nsgclient-26.12.1-3.fc45.x86_64.rpm`);
+   always versioned like the `.deb` (e.g. `nsgclient-26.12.1-4.fc45.x86_64.rpm`);
 5. optionally signs the RPM;
 6. prints the RPM path, its Requires and the file capabilities.
 
@@ -175,12 +177,12 @@ Environment variables:
 |---|---|---|
 | `WORKDIR` | `~/rpmbuild-nsgclient` | rpmbuild `_topdir` |
 | `DIST` | system `%{dist}` on Fedora, `.fc45` elsewhere | release suffix: `DIST=.el10` for RHEL 10, `DIST=.fc46`, or `DIST=` (empty) for no suffix |
+| `RPM_SIGN_KEY` | unset | GPG key id/uid used by `rpmsign` |
 
 The release suffix is only a label for the build target: the content and the
 dependencies of the RPM are the same, and one RPM installs on both Fedora 45
-and RHEL 10. On Ubuntu the default is `.fc45`, so a build there shows
-`Release: 3.fc45` even though it was not built on Fedora.
-| `RPM_SIGN_KEY` | unset | GPG key id/uid used by `rpmsign` |
+and RHEL 10. Outside Fedora (RHEL and Ubuntu) the default is `.fc45`, even
+though the RPM was not built on Fedora: on RHEL 10 pass `DIST=.el10`.
 
 Example:
 
@@ -188,7 +190,7 @@ Example:
 WORKDIR=/tmp/nsgbuild DIST=.fc45 ./build_nsgclient_rpm.sh ./nsginstaller64.deb ./nsgclient.spec
 ```
 
-Output: `$WORKDIR/RPMS/x86_64/nsgclient-<version>-1<dist>.x86_64.rpm`
+Output: `$WORKDIR/RPMS/x86_64/nsgclient-<version>-<release><dist>.x86_64.rpm`
 
 ### Manually with rpmbuild
 
@@ -240,7 +242,7 @@ rpmkeys -K nsgclient-*.rpm          # must say: digests signatures OK
 ## 7. Installing on Fedora and RHEL 10
 
 ```bash
-sudo dnf install ./nsgclient-26.12.1-3.fc45.x86_64.rpm
+sudo dnf install ./nsgclient-26.12.1-4.fc45.x86_64.rpm
 ```
 
 Use `dnf`, **not** `rpm -i`: `dnf` resolves all the dependencies (about 60
@@ -410,7 +412,7 @@ sudo sysctl -w net.ipv4.conf.all.rp_filter=2 net.ipv4.conf.default.rp_filter=2
 Now install the client (with setup B, only after `DNS_OK` has been printed):
 
 ```bash
-sudo dnf install ./nsgclient-26.12.1-3.fc45.x86_64.rpm
+sudo dnf install ./nsgclient-26.12.1-4.fc45.x86_64.rpm
 ```
 
 On RHEL you may rebuild with `DIST=.el10` for a cleaner file name; the
@@ -515,6 +517,7 @@ Ubuntu 26.10.
 | `mv globalConfiguration.json → .old` in preinst, merge in postinst | copy in `%pre`, same Citrix merge script (`python3 -I`) in `%post`: your settings survive upgrades |
 | runtime files deleted with `rm` in postrm | declared `%ghost`: rpm removes them on uninstall |
 | `pam-auth-update` profile `/usr/share/pam-configs/csa-alwayson` | not shipped (Debian-only, see limitations) |
+| menu entry starts `NSGClient` directly | menu entry starts `/usr/libexec/nsgclient-launch`, which replaces a hung instance (section 13) |
 | (relies on the Ubuntu loose `rp_filter` default) | `/usr/lib/sysctl.d/60-nsgclient-rp_filter.conf` sets `rp_filter = 2` explicitly |
 | `update-desktop-database` | handled by Fedora's file triggers |
 | services enabled at every install/upgrade | enabled on first install only; on upgrade your enable/disable choice is kept |
@@ -541,6 +544,7 @@ postinst sets.
 /etc/NetworkManager/conf.d/citrix_va.conf  Citrix_VA* devices unmanaged
 /etc/iproute2/rt_tables.d/rt_csa.conf      routing table "csa"
 /usr/share/applications/nsgclient.desktop  menu entry + citrixsso:// handler
+/usr/libexec/nsgclient-launch              menu launcher, replaces a hung instance
 /usr/share/pki/ca-trust-source/anchors/citrix-telemetry-chain.crt
 /usr/share/polkit-1/rules.d/50-citrix-resolved-flush.rules
 /usr/lib/sysctl.d/60-nsgclient-rp_filter.conf  loose reverse path filter (rp_filter = 2)
@@ -588,26 +592,24 @@ store is regenerated and NetworkManager reloaded. Left in place on purpose:
   (User-Agent). EPA policies that check the OS name may behave accordingly.
 - `/etc/timezone` does not exist on Fedora; the client only uses it for
   telemetry metadata.
-- **The client may not reopen after a disconnect** (Citrix bug, also with the
-  official Ubuntu package). After disconnecting, `NSGClient` can stay alive in
-  the background; starting it again only hands over to that stale instance and
-  the login window (user, password, OTP) never appears. Check and fix:
+- **The client may hang after a disconnect** (Citrix bug, also with the
+  official Ubuntu package). At startup `NSGClient` runs `pgrep NSGClient` and
+  exits if it finds any instance, so an old one left without a window blocks
+  every new start and the login fields never appear. From RPM release 4 the
+  menu entry starts `/usr/libexec/nsgclient-launch`, which handles it:
 
-  ```bash
-  ps -o pid,stat,etime,cmd -C NSGClient      # an instance running for hours
-  pkill -x NSGClient; sleep 2
-  /opt/Citrix/NSGClient/bin/NSGClient &
-  ```
+  | Situation | What a click on the icon does |
+  |---|---|
+  | client running, no VPN tunnel | the old instance is stopped, a new one starts |
+  | client running, VPN tunnel up | nothing is stopped, a notification explains how to restart |
+  | browser login (`citrixsso://`) | handed over to the running client |
 
-  [`extras/nsgclient-start.sh`](extras/nsgclient-start.sh) does the same
-  safely (plain SIGTERM, waits up to 5 s, refuses to start a second instance):
+  To restart the client with the tunnel up, right-click the icon and choose
+  *Restart client (drops the VPN)*.
 
-  ```bash
-  install -D -m 755 extras/nsgclient-start.sh ~/bin/nsgclient-start.sh
-  ~/bin/nsgclient-start.sh
-  ```
-
-  Stopping the client drops an active VPN connection: use it to reconnect.
+  With an older RPM, or with the Ubuntu package, use
+  [`extras/nsgclient-start.sh`](extras/nsgclient-start.sh), or
+  `pkill -x NSGClient; sleep 2` before starting the client again.
 - Not supported by Citrix: for client bugs, first reproduce on Ubuntu before
   opening a Citrix case.
 
@@ -626,8 +628,8 @@ store is regenerated and NetworkManager reloaded. Left in place on purpose:
 | `Citrix_VA` has DNS domains but no *DNS Servers* in `resolvectl status` | normal: the client sets only the search domains and proxies DNS queries through the tunnel itself |
 | corporate names resolve to `100.64.x.x` | normal: addresses handed out by the client's DNS proxy |
 | `libcurl.so.4: no version information available` on the terminal | harmless, see section 9 (`CURL_OPENSSL_4`) |
-| tray icon does nothing after a NetworkManager restart | stale client instance: `pkill -x NSGClient` and start it again |
-| after a disconnect the client "does not start" (no login fields) | stale instance still running: section 13, `extras/nsgclient-start.sh` |
+| tray icon does nothing after a NetworkManager restart | hung client instance: start the client from the menu again, or right-click → *Restart client* (section 13) |
+| after a disconnect the client "does not start" (no login fields) | hung instance still running: fixed by the launcher of RPM release 4, section 13 |
 | corporate names not resolved, public names OK | `sudo nft list ruleset \| grep 'dport 53'` must show the client's mark rule; if it does, check `rp_filter` (section 7.1 c) |
 | password prompt for *flush DNS caches* at every connection | user not in `wheel`: `sudo usermod -aG wheel $USER`, then log in again |
 | no tray icon on GNOME | `gnome-extensions enable appindicatorsupport@rgcjonas.gmail.com`, log out/in |
@@ -653,7 +655,7 @@ ls -l ~/.citrix/
 ├── build_nsgclient_rpm.sh  build script (Fedora or Ubuntu host)
 ├── CHANGELOG.md
 ├── extras/
-│   └── nsgclient-start.sh  clean restart of the client (stale instance after disconnect)
+│   └── nsgclient-start.sh  clean restart of the client, for older RPMs and Ubuntu
 ├── LICENSE                 MIT, for the files of this repository only
 └── .gitignore              keeps .deb/.rpm files and build trees out of git
 ```

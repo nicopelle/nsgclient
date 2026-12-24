@@ -50,7 +50,7 @@
 
 Name:           nsgclient
 Version:        %{nsg_version}
-Release:        3%{?dist}
+Release:        4%{?dist}
 Summary:        Citrix Secure Access (NetScaler Gateway) VPN client
 License:        Proprietary
 URL:            https://www.citrix.com/downloads/citrix-secure-access/plug-ins/citrix-secure-access-client-for-linux.html
@@ -144,6 +144,61 @@ install -D -p -m 644 $S/opt/Citrix/NSGClient/rt_csa.conf \
     %{buildroot}%{_sysconfdir}/iproute2/rt_tables.d/rt_csa.conf
 install -D -p -m 644 $S/opt/Citrix/NSGClient/bin/nsgclient.desktop \
     %{buildroot}%{_datadir}/applications/nsgclient.desktop
+
+# Menu launcher: replaces a hung client instance instead of being blocked by it
+install -d %{buildroot}/usr/libexec
+cat > %{buildroot}/usr/libexec/nsgclient-launch <<'LAUNCH'
+#!/bin/bash
+# nsgclient-launch - menu launcher of the Citrix Secure Access client.
+# Copyright (c) 2026 Nicola Pellegrin <nicopelle@libero.it>, MIT
+#
+# At startup NSGClient runs "pgrep NSGClient" and exits ("already running") if
+# it finds any instance, even one that hangs without a window after a
+# disconnect. This launcher stops such an instance first:
+#   no VPN tunnel   -> the old instance is stopped, a new one is started
+#   VPN tunnel up   -> nothing is stopped, so a click never drops the VPN
+#   --restart       -> always stop and start (menu action, drops the VPN)
+#   URL argument    -> browser login (citrixsso://): handed to the client as is
+# Do not rename it to anything containing "NSGClient": the client would find it.
+
+NSG=/opt/Citrix/NSGClient/bin/NSGClient
+ICON=/opt/Citrix/NSGClient/resx/images/icon_vpn.png
+
+running()   { pgrep -u "$UID" -x NSGClient >/dev/null; }
+tunnel_up() { compgen -G '/sys/class/net/Citrix_VA*' >/dev/null; }
+notify()    { echo "$1: $2" >&2; notify-send -i "$ICON" "$1" "$2" 2>/dev/null || :; }
+wait_exit() { for _ in {1..10}; do running || return 0; sleep 0.5; done; return 1; }
+
+restart=
+if [ "${1:-}" = --restart ]; then restart=1; shift; fi
+
+if [ -z "${1:-}" ] && running; then
+    if [ -z "$restart" ] && tunnel_up; then
+        notify "Citrix VPN is active" "If the client does not respond, right-click its icon and choose Restart client."
+    else
+        pkill -u "$UID" -x NSGClient
+        # SIGKILL only without a tunnel: nothing is left behind to clean up
+        wait_exit || { tunnel_up || pkill -KILL -u "$UID" -x NSGClient; wait_exit; } || {
+            notify "Citrix client not restarted" "The old instance (PID $(pgrep -u "$UID" -x NSGClient | xargs)) does not exit."
+            exit 1
+        }
+        sleep 1
+    fi
+fi
+exec "$NSG" "$@"
+LAUNCH
+chmod 755 %{buildroot}/usr/libexec/nsgclient-launch
+DESKTOP=%{buildroot}%{_datadir}/applications/nsgclient.desktop
+sed -i -e 's|^Exec=%{nsgdir}/bin/NSGClient|Exec=/usr/libexec/nsgclient-launch|' \
+       -e '/^Exec=/a Actions=restart;' $DESKTOP
+cat >> $DESKTOP <<'ACTION'
+
+[Desktop Action restart]
+Name=Restart client (drops the VPN)
+Name[it]=Riavvia il client (interrompe la VPN)
+Exec=/usr/libexec/nsgclient-launch --restart
+ACTION
+grep -q '^Exec=/usr/libexec/nsgclient-launch %%u$' $DESKTOP
 # Telemetry intermediate CA: /usr/local/share/ca-certificates -> Fedora trust store
 install -D -p -m 644 $S/opt/Citrix/NSGClient/citrix-telemetry-chain.crt \
     %{buildroot}%{_datadir}/pki/ca-trust-source/anchors/citrix-telemetry-chain.crt
@@ -282,6 +337,7 @@ exit 0
 %dir %{_sysconfdir}/iproute2/rt_tables.d
 %config(noreplace) %{_sysconfdir}/iproute2/rt_tables.d/rt_csa.conf
 %{_datadir}/applications/nsgclient.desktop
+/usr/libexec/nsgclient-launch
 %{_datadir}/pki/ca-trust-source/anchors/citrix-telemetry-chain.crt
 %{_datadir}/polkit-1/rules.d/50-citrix-resolved-flush.rules
 /usr/lib/sysctl.d/60-nsgclient-rp_filter.conf
@@ -289,6 +345,11 @@ exit 0
 %ghost %dir %attr(0700,root,root) /var/lib/citrix-machine
 
 %changelog
+* Thu Dec 24 2026 Nicola Pellegrin <nicopelle@libero.it> - 26.12.1-4
+- Menu launcher /usr/libexec/nsgclient-launch: a client instance left hanging
+  without a VPN tunnel is replaced instead of blocking the new one
+- Menu entry: new action "Restart client"
+
 * Mon Dec 21 2026 Nicola Pellegrin <nicopelle@libero.it> - 26.12.1-3
 - %%description mentions RHEL 10.x and the single RPM for both distributions
 - /usr/local/bin/NSGClient is now a relative symlink
